@@ -1,6 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Stagelab Coop SCCL
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
 """ For the moment it works with pip3 install xmlschema==1.2.2
  """
-from os import path
+from os import path, stat
+from threading import Lock
 from xmlschema import XMLSchema11, XMLSchemaConverter
 from xml.etree.ElementTree import ElementTree
 
@@ -21,6 +25,35 @@ def get_pkg_schema(schema_name: str):
         raise FileNotFoundError(f"Schema file {schema_name} not found")
     return schema
 
+# (path, converter) -> (date and size of the file, schema)
+_schemas = {}
+_schemas_lock = Lock()
+
+def get_schema(schema_path: str, converter=None) -> XMLSchema11:
+    """The schema of an XSD file, built once per process and shared.
+
+    Do not change the returned object: every reader and writer uses it.
+
+    Building it on each read left about 0.5 MB behind for ``script``, whose
+    ``xs:assert`` ends in an elementpath cache that never empties. The lock
+    covers the build, so threads that arrive together build one, not several.
+    A file replaced on the disk is read again.
+    """
+    key = (schema_path, converter)
+    with _schemas_lock:
+        info = stat(schema_path)
+        version = (info.st_mtime_ns, info.st_size)
+        kept = _schemas.get(key)
+        if kept is None or kept[0] != version:
+            kept = (version, XMLSchema11(schema_path, converter=converter))
+            _schemas[key] = kept
+        return kept[1]
+
+def _clear_schemas():
+    """Forget every schema built (for the tests)."""
+    with _schemas_lock:
+        _schemas.clear()
+
 class CuemsXml():
     def __init__(self, schema_name, xmlfile, namespace={'cms':'https://stagelab.coop/cuems/'}, xml_root_tag='CuemsProject'):
         # Needed to implement to_dict respecting array elements
@@ -37,10 +70,7 @@ class CuemsXml():
     @schema.setter
     def schema(self, name):
         self._schema = get_pkg_schema(name)
-        self.schema_object = XMLSchema11(
-            self.schema,
-            converter = self.converter
-        )
+        self.schema_object = get_schema(self.schema, self.converter)
 
     @property
     def xmlfile(self):
