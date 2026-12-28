@@ -22,8 +22,8 @@ import pytest
 from xmlschema import XMLSchema11
 from xmlschema.validators.exceptions import XMLSchemaValidationError
 
-from cuemsutils.cues import AudioCue, CueList, CuemsScript
-from cuemsutils.cues.MediaCue import Media, Region
+from cuemsutils.create_script import create_script
+from cuemsutils.helpers import new_datetime, new_uuid
 from cuemsutils.xml import NetworkMap, XmlReaderWriter
 from cuemsutils.xml.CMLCuemsConverter import CMLCuemsConverter
 
@@ -58,21 +58,16 @@ def builds(monkeypatch):
     return built
 
 
-def make_script(n=0):
-    return CuemsScript({
-        'CueList': CueList({'contents': [
-            AudioCue({
-                'master_vol': 50 + n,
-                'Media': Media({
-                    'file_name': f'file{n}.wav', 'id': '',
-                    'duration': '00:00:10.000',
-                    'regions': [Region({'id': 0, 'loop': 1,
-                                        'in_time': None, 'out_time': None})],
-                }),
-            }),
-        ]}),
-        'ui_properties': {'icon': 'icon.png', 'color': '#000000'},
-    })
+def make_script():
+    """A project with a cue of every type."""
+    script = create_script()
+    # create_script() leaves these empty, for the browser to fill in
+    script.created = script.modified = new_datetime()
+    script.id = new_uuid()
+    script.cuelist.id = new_uuid()
+    for cue in script.cuelist.contents:
+        cue['id'] = new_uuid()
+    return script
 
 
 def script_io(xmlfile):
@@ -147,7 +142,7 @@ def test_assert_still_refuses_before_and_after_good_reads(project, modified_befo
 def test_threads_get_the_results_of_a_schema_of_their_own(
         tmp_path, project, modified_before_created, builds):
     """Read, validate, refuse and write at once, the first build in the race."""
-    script = make_script(1)
+    script = make_script()
     alone = XMLSchema11(MODULE.get_pkg_schema('script'), converter=CMLCuemsConverter)
     want_read = repr(alone.to_dict(str(project), validation='strict', strip_namespaces=False))
     written = tmp_path / 'alone.xml'
@@ -201,6 +196,23 @@ def test_threads_get_the_results_of_a_schema_of_their_own(
 
     assert wrong == []
     assert len(builds) == 2  # script and network_map, one each
+
+
+def test_a_foreign_namespace_does_not_change_the_shared_schema(project, tmp_path):
+    """``ui_properties`` takes anything. For a namespace it knows, xmlschema
+    would import one more schema into the shared one, under the other threads.
+    """
+    text, n = re.subn(r'<((?:\w+:)?ui_properties)\b',
+                      r'<\1 xmlns:xl="http://www.w3.org/1999/xlink" xl:href="a"',
+                      project.read_text(encoding='utf-8'), count=1)
+    assert n == 1
+    foreign = tmp_path / 'foreign.xml'
+    foreign.write_text(text, encoding='utf-8')
+    shared = script_io(project).schema_object
+    before = set(shared.maps.namespaces)
+    script_io(foreign).read()
+    assert script_io(foreign).schema_object is shared
+    assert set(shared.maps.namespaces) == before
 
 
 # ------------------------------------------------------- a schema file replaced

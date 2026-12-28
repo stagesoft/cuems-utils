@@ -45,7 +45,11 @@ def get_schema(schema_path: str, converter=None) -> XMLSchema11:
         version = (info.st_mtime_ns, info.st_size)
         kept = _schemas.get(key)
         if kept is None or kept[0] != version:
-            kept = (version, XMLSchema11(schema_path, converter=converter))
+            # use_fallback=False: else a file that uses a namespace xmlschema
+            # knows (xlink...) makes a read import one more schema into this
+            # one, while other threads read with it.
+            kept = (version, XMLSchema11(
+                schema_path, converter=converter, use_fallback=False))
             _schemas[key] = kept
         return kept[1]
 
