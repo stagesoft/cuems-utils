@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Stagelab Coop SCCL
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
+
 import asyncio
 import json
 import socket
@@ -14,6 +18,8 @@ from typing import Optional, Dict, List
 from ..log import Logger
 
 RECV_TIMEOUT = 100  # ms
+RECONNECT_MIN = 1000  # ms
+RECONNECT_MAX = 2000  # ms
 
 @dataclass
 class Message:
@@ -207,9 +213,11 @@ class NngBusHub(HubService):
         # Create socket first, set options and callbacks, then dial (non-blocking for reconnection support)
         self.connection = Bus0(recv_timeout=RECV_TIMEOUT)
         self.connection.tcp_keepalive = True
-        # Set explicit reconnection parameters
-        self.connection.reconnect_time_min = 1000  # 1 second minimum
-        self.connection.reconnect_time_max = 30000  # 30 seconds maximum
+        # NNG waits a random time below a ceiling that doubles after each failed attempt, up to the maximum.
+        # After a restart of the controller engine (the port refuses at once) a node is back within about the
+        # maximum; a project loaded before that runs without it.
+        self.connection.reconnect_time_min = RECONNECT_MIN
+        self.connection.reconnect_time_max = RECONNECT_MAX
         self._add_callbacks()  # Register callbacks BEFORE dial to catch all events
         Logger.debug(f"DIALER options set: tcp_keepalive={self.connection.tcp_keepalive}, " +
                      f"reconnect_time_min={self.connection.reconnect_time_min}ms, " +
