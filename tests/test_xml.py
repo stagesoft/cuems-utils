@@ -1,4 +1,5 @@
 '''Integration test for the XML Builder and Parser classes'''
+# SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
 import typing
 from logging import DEBUG, INFO
 from os import path
@@ -380,3 +381,16 @@ def test_projectmappings():
     assert projectmappings.validate() == None
     assert projectmappings.read() == None
     assert projectmappings.loaded == True
+
+
+def test_settings_template_has_the_audio_mixer():
+    """The shipped template must carry <audiomixer>: the node engine reads
+    node_conf["audiomixer"]["path"] to start the JACK mixer, and without the section every
+    AudioCue is silent while nothing else fails (found on a box from the base image)."""
+    from xml.etree import ElementTree as ET
+    template = path.dirname(path.dirname(__file__)) + '/templates/settings.xml'
+    node = ET.parse(template).getroot().find('./Settings/node')
+    mixer = node.find('audiomixer')
+    assert mixer is not None, 'templates/settings.xml has no <audiomixer>'
+    assert (mixer.findtext('path') or '').strip() == '/usr/bin/jack-volume'
+    assert mixer.find('args') is not None

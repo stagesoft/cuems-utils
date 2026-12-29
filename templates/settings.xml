@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileContributor: Ion Reguera <ion@stagelab.coop> -->
 <!--
     CUEMS per-node settings template.
 
@@ -74,6 +75,15 @@
                      best); integer 0-500 = explicit override. -->
                 <output_latency_ms>auto</output_latency_ms>
             </audioplayer>
+            <!-- audiomixer: REQUIRED. The node engine starts the JACK mixer from this
+                 section (NodeEngine.set_players reads node_conf["audiomixer"]["path"]).
+                 Without it the engine logs "Error starting audio mixer: 'audiomixer'" and
+                 every AudioCue is SILENT, with nothing else failing. The binary is shipped
+                 by the cuems-jack-volume package. -->
+            <audiomixer>
+                <path>/usr/bin/jack-volume</path>
+                <args></args>
+            </audiomixer>
             <dmxplayer>
                 <path>/usr/bin/cuems-dmxplayer</path>
                 <args></args>

@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Stagelab Coop SCCL
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileContributor: Ion Reguera <ion@stagelab.coop>
+
 import pytest
 import asyncio
 import json
@@ -81,6 +85,14 @@ class TestNngBusHub:
         assert hub_node.active_connections == {}
         assert hub_node._messages_received_count == 0
         assert hub_node._messages_sent_count == 0
+    
+    def test_node_waits_two_seconds_at_most_between_attempts(self, hub_node: NngBusHub):
+        """NNG doubles the wait up to the maximum; a node off the bus misses the projects loaded meanwhile (1amfwm7qfd3)."""
+        with patch("cuemsutils.tools.HubServices.Bus0") as bus:
+            asyncio.run(hub_node.start_dialer())
+        sock = bus.return_value
+        assert 0 < sock.reconnect_time_min <= sock.reconnect_time_max <= 2000
+        sock.dial.assert_called_once_with(hub_node.address, block=False)
     
     def test_send_message_dict(self, hub_controller: NngBusHub):
         """Test sending a dict message."""

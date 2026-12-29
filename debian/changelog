@@ -1,3 +1,23 @@
+cuems-utils (0.1.0rc19) unstable; urgency=medium
+
+  * 1amfwm7qc45: each XML schema is built once per process and shared
+    (PR #24). Every project load built the script schema again and left
+    about 0.5 MB in every engine until its restart; cuems-editor grew the
+    same way on each save and load.
+  * 1amfwm7qfd3: a node comes back to the controller's bus within about 2 s
+    of a restart of the controller engine. It could take 30 s, and a
+    project loaded meanwhile ran without that node.
+  * UPGRADE NOTE: (1amfwm7qc45, 1amfwm7qfd3) with no project running,
+    install it on every box of the cluster, then restart the engines,
+    cuems-editor and cuems-nodeconf; until then they run the old code. No
+    other package has to change with it.
+  * Source tree only, not in the package: templates/settings.xml carries
+    <audiomixer> (PR #23). A box set up from the old template played every
+    AudioCue silently.
+  * Merge main into debian/bookworm. Also on PyPI as cuemsutils 0.1.0rc19.
+
+ -- Ion Reguera <ion@stagelab.coop>  Tue, 29 Dec 2026 12:30:00 +0100
+
 cuems-utils (0.1.0rc18) unstable; urgency=medium
 
   * Merge main into debian/bookworm (0.1.0rc18, 869ejxng3 batch, PR #21):
